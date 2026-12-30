@@ -76,7 +76,7 @@ struct LiveScanView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     ScreenHeader(subtitle: "Cardiopulmonary monitor")
-                    DemoNotice
+                    DemoNotice()
                     HStack(spacing: 10) {
                         MetricTile(title: "ECG", value: "—", detail: "No sensor connected", icon: "waveform.path.ecg")
                         MetricTile(title: "EIT", value: "Standby", detail: "Reference image", icon: "lungs")
@@ -104,11 +104,6 @@ struct LiveScanView: View {
             .toolbar(.hidden, for: .navigationBar)
         }
     }
-    private var DemoNotice: some View { DemoNoticeView() }
-}
-
-struct DemoNoticeView: View {
-    var body: some View { DemoNotice() }
 }
 
 struct MetricTile: View {
