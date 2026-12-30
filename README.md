@@ -26,3 +26,10 @@ The app loads these reference images from their published HTTPS sources, so an i
 - ESP32-S3: wireless/control concept. The final data transport and processing architecture is not implemented.
 
 No clinical use. Do not connect prototype electronics to a person. Patient electrical safety, isolation, acoustic output, thermal limits, EMC, software verification and regulatory requirements need specialist engineering and testing.
+
+## Viewing the reference images
+- Open the **Live Scan** tab. The heart echocardiogram and lung EIT cards load published reference images over HTTPS.
+- Tap a loaded image to open it full-screen; tap **Close** to return.
+- In **My Scans**, tap the heart or lung reference row to open its image detail screen.
+- If an image fails to load, use **Retry image**. An internet connection is required because the demo references are remote images.
+- If images still do not load, check that the simulator/device has internet access and that the app is allowed to use cellular/Wi-Fi data.
