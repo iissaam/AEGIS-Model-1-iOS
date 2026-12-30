@@ -8,6 +8,11 @@ private enum AEGISStyle {
     static let muted = Color(red: 0.58, green: 0.66, blue: 0.75)
 }
 
+private enum AEGISReferences {
+    static let heart = URL(string: "https://upload.wikimedia.org/wikipedia/commons/b/bf/Echocardiogram_4chambers.jpg")!
+    static let lungs = URL(string: "https://www.frontiersin.org/files/Articles/1505114/xml-images/fmed-11-1505114-g002.webp")!
+}
+
 struct ContentView: View {
     var body: some View {
         TabView {
@@ -56,7 +61,7 @@ struct DemoNotice: View {
     var body: some View {
         HStack(alignment: .top, spacing: 9) {
             Image(systemName: "info.circle.fill").foregroundStyle(.orange)
-            Text("Reference/demo data only — no live AEGIS hardware is connected. These images are published examples, not scans from this vest or this phone.")
+            Text("Reference/demo data only — no live AEGIS hardware is connected. These are published examples, not scans from this vest or this phone.")
                 .font(.caption)
                 .foregroundStyle(Color.white.opacity(0.82))
                 .fixedSize(horizontal: false, vertical: true)
@@ -68,9 +73,6 @@ struct DemoNotice: View {
 }
 
 struct LiveScanView: View {
-    private let heartURL = URL(string: "https://upload.wikimedia.org/wikipedia/commons/b/bf/Echocardiogram_4chambers.jpg")!
-    private let eitURL = URL(string: "https://www.frontiersin.org/files/Articles/1505114/xml-images/fmed-11-1505114-g002.webp")!
-
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -84,14 +86,16 @@ struct LiveScanView: View {
                     ReferenceImageCard(
                         title: "HEART • ECHOCARDIOGRAM",
                         subtitle: "Apical four-chamber reference image",
-                        url: heartURL,
-                        footer: "Published educational echocardiogram • Wikimedia Commons"
+                        url: AEGISReferences.heart,
+                        footer: "Published educational echocardiogram • Wikimedia Commons",
+                        explanation: "A real published echocardiogram example. It is not being captured by AEGIS hardware."
                     )
                     ReferenceImageCard(
                         title: "LUNGS • EIT",
                         subtitle: "Regional ventilation distribution reference",
-                        url: eitURL,
-                        footer: "Published clinical EIT figure • Frontiers in Medicine, 2025"
+                        url: AEGISReferences.lungs,
+                        footer: "Published clinical EIT figure • Frontiers in Medicine, 2025",
+                        explanation: "A published EIT functional map. EIT maps impedance changes; it is not an anatomical photograph or CT image."
                     )
                     ECGDemoCard()
                     Text("The proposed TX7332 pulser, AFE5832 receiver, transducer, AD5940 and electrode network are not yet integrated. This screen is a visual product demo, not a hardware capability claim.")
@@ -128,31 +132,145 @@ struct ReferenceImageCard: View {
     let subtitle: String
     let url: URL
     let footer: String
+    let explanation: String
+
+    @State private var showViewer = false
+    @State private var reloadID = UUID()
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.caption.weight(.bold)).tracking(1.1).foregroundStyle(AEGISStyle.cyan)
                 Text(subtitle).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
             }
+
             AsyncImage(url: url) { phase in
                 switch phase {
                 case .success(let image):
-                    image.resizable().scaledToFit().frame(maxWidth: .infinity)
-                        .background(.black)
+                    Button {
+                        showViewer = true
+                    } label: {
+                        image
+                            .resizable()
+                            .scaledToFit()
+                            .frame(maxWidth: .infinity)
+                            .background(.black)
+                            .overlay(alignment: .bottomTrailing) {
+                                Label("Tap to enlarge", systemImage: "arrow.up.left.and.arrow.down.right")
+                                    .font(.caption2.weight(.semibold))
+                                    .padding(8)
+                                    .foregroundStyle(.white)
+                                    .background(.black.opacity(0.72), in: Capsule())
+                                    .padding(9)
+                            }
+                    }
+                    .buttonStyle(.plain)
+
                 case .failure:
-                    ContentUnavailableView("Image unavailable", systemImage: "photo", description: Text("Connect to the internet to load the published reference image."))
-                        .frame(height: 190)
+                    VStack(spacing: 10) {
+                        Image(systemName: "photo.badge.exclamationmark")
+                            .font(.system(size: 28))
+                            .foregroundStyle(.orange)
+                        Text("Image could not be loaded")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+                        Text("Check the iPhone's internet connection, then retry.")
+                            .font(.caption)
+                            .foregroundStyle(AEGISStyle.muted)
+                            .multilineTextAlignment(.center)
+                        Button {
+                            reloadID = UUID()
+                        } label: {
+                            Label("Retry image", systemImage: "arrow.clockwise")
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(AEGISStyle.cyan)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 210)
+                    .background(.black, in: RoundedRectangle(cornerRadius: 12))
+
                 case .empty:
-                    ProgressView().tint(AEGISStyle.cyan).frame(maxWidth: .infinity).frame(height: 190)
+                    VStack(spacing: 9) {
+                        ProgressView().tint(AEGISStyle.cyan)
+                        Text("Loading published reference image…")
+                            .font(.caption)
+                            .foregroundStyle(AEGISStyle.muted)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 210)
+                    .background(.black, in: RoundedRectangle(cornerRadius: 12))
+
                 @unknown default:
                     EmptyView()
                 }
             }
+            .id(reloadID)
             .clipShape(RoundedRectangle(cornerRadius: 12))
+
             Text(footer).font(.caption2).foregroundStyle(AEGISStyle.muted)
         }
         .padding(14)
         .background(AEGISStyle.panel, in: RoundedRectangle(cornerRadius: 18))
+        .fullScreenCover(isPresented: $showViewer) {
+            ReferenceImageViewer(
+                title: title,
+                subtitle: subtitle,
+                url: url,
+                explanation: explanation
+            )
+        }
+    }
+}
+
+struct ReferenceImageViewer: View {
+    let title: String
+    let subtitle: String
+    let url: URL
+    let explanation: String
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Color.black.ignoresSafeArea()
+                AsyncImage(url: url) { phase in
+                    switch phase {
+                    case .success(let image):
+                        image.resizable().scaledToFit()
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    case .failure:
+                        ContentUnavailableView(
+                            "Image unavailable",
+                            systemImage: "photo.badge.exclamationmark",
+                            description: Text("The published reference image could not be loaded. Check your internet connection.")
+                        )
+                        .foregroundStyle(.white)
+                    case .empty:
+                        ProgressView("Loading image…").tint(AEGISStyle.cyan).foregroundStyle(.white)
+                    @unknown default:
+                        EmptyView()
+                    }
+                }
+            }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Close") { dismiss() }
+                        .foregroundStyle(AEGISStyle.cyan)
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                Text(explanation)
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.82))
+                    .padding(12)
+                    .frame(maxWidth: .infinity)
+                    .background(.ultraThinMaterial)
+            }
+        }
+        .preferredColorScheme(.dark)
     }
 }
 
@@ -202,10 +320,29 @@ struct MyScansView: View {
                     ScreenHeader(subtitle: "Scan library")
                     DemoNotice()
                     Text("REFERENCE EXAMPLES").font(.caption.weight(.bold)).tracking(1.2).foregroundStyle(AEGISStyle.muted)
-                    ScanRow(title: "Heart • Apical 4 chamber", detail: "Published reference image", date: "Example")
-                    ScanRow(title: "Lung • EIT ventilation map", detail: "Published clinical figure", date: "Example")
-                    ScanRow(title: "ECG waveform", detail: "Illustrative signal preview", date: "Demo")
-                    Text("Saving, date comparisons and real scan history will be enabled after a validated acquisition pipeline is connected.")
+
+                    ScanRow(
+                        title: "Heart • Apical 4 chamber",
+                        detail: "Published reference echocardiogram",
+                        date: "Example",
+                        previewURL: AEGISReferences.heart,
+                        explanation: "Published echocardiogram reference image. Not captured by AEGIS."
+                    )
+                    ScanRow(
+                        title: "Lung • EIT ventilation map",
+                        detail: "Published clinical EIT figure",
+                        date: "Example",
+                        previewURL: AEGISReferences.lungs,
+                        explanation: "Published EIT functional map. It shows relative impedance/ventilation distribution, not anatomical lung photography."
+                    )
+                    ScanRow(
+                        title: "ECG waveform",
+                        detail: "Illustrative signal preview",
+                        date: "Demo",
+                        previewURL: nil,
+                        explanation: "Illustrative ECG trace only."
+                    )
+                    Text("These are reference examples. Saving real scan sessions and date comparisons will be enabled after the validated hardware acquisition pipeline is connected.")
                         .font(.footnote).foregroundStyle(AEGISStyle.muted)
                 }.padding(16)
             }
@@ -219,7 +356,24 @@ struct ScanRow: View {
     let title: String
     let detail: String
     let date: String
+    let previewURL: URL?
+    let explanation: String
+
+    @ViewBuilder
     var body: some View {
+        if let previewURL {
+            NavigationLink {
+                ReferenceImageDetailScreen(title: title, url: previewURL, explanation: explanation)
+            } label: {
+                rowContent
+            }
+            .buttonStyle(.plain)
+        } else {
+            rowContent
+        }
+    }
+
+    private var rowContent: some View {
         HStack(spacing: 12) {
             Image(systemName: "waveform.path").font(.title2).foregroundStyle(AEGISStyle.cyan)
                 .frame(width: 46, height: 46).background(AEGISStyle.panel2, in: RoundedRectangle(cornerRadius: 12))
@@ -228,10 +382,48 @@ struct ScanRow: View {
                 Text(detail).font(.caption).foregroundStyle(AEGISStyle.muted)
             }
             Spacer()
-            Text(date).font(.caption2.weight(.bold)).foregroundStyle(.orange)
+            VStack(alignment: .trailing, spacing: 4) {
+                Text(date).font(.caption2.weight(.bold)).foregroundStyle(.orange)
+                if previewURL != nil {
+                    Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(AEGISStyle.muted)
+                }
+            }
         }
         .padding(13)
         .background(AEGISStyle.panel, in: RoundedRectangle(cornerRadius: 15))
+    }
+}
+
+struct ReferenceImageDetailScreen: View {
+    let title: String
+    let url: URL
+    let explanation: String
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(title).font(.headline).foregroundStyle(.white)
+                AsyncImage(url: url) { phase in
+                    switch phase {
+                    case .success(let image):
+                        image.resizable().scaledToFit().frame(maxWidth: .infinity)
+                            .background(.black)
+                    case .failure:
+                        ContentUnavailableView("Image unavailable", systemImage: "photo.badge.exclamationmark")
+                            .frame(height: 220)
+                    case .empty:
+                        ProgressView("Loading…").tint(AEGISStyle.cyan).frame(maxWidth: .infinity).frame(height: 220)
+                    @unknown default:
+                        EmptyView()
+                    }
+                }
+                Text(explanation).font(.caption).foregroundStyle(AEGISStyle.muted)
+            }
+            .padding(16)
+        }
+        .background(AEGISStyle.background.ignoresSafeArea())
+        .navigationTitle("Reference scan")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
